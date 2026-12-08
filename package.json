@@ -66,11 +66,12 @@
     "uuid": "^11.1.1"
   },
   "overrides": {
-    "glob": "^14.0.3",
+    "glob": "^14.0.6",
     "esbuild": "^0.28.2",
-    "tar": "^7.5.19",
+    "tar": "^8.0.0",
     "brace-expansion": "^2.1.7",
-    "minimatch": "^11.0.1",
+    "minimatch": "^11.0.7",
+    "cross-spawn": "^7.1.0",
     "tmp": "^0.2.6",
     "js-yaml": "^4.3.2",
     "uuid": "$uuid",
