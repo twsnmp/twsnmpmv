@@ -110,3 +110,54 @@ if (fs.existsSync(capNativeRunJs)) {
     console.log('Successfully patched @capacitor/cli native-run.js');
   }
 }
+
+// 4. Patch protocol.js in native-run (reject promise instead of throwing uncaught EPIPE on socket error)
+const protocolJsPath = path.join(projectRoot, 'node_modules/native-run/dist/ios/lib/protocol/protocol.js');
+if (fs.existsSync(protocolJsPath)) {
+  let content = fs.readFileSync(protocolJsPath, 'utf8');
+  if (!content.includes('onError')) {
+    const updated = content.replace(
+      /sendMessage\(msg, callback\) \{[\s\S]*?this\.writer\.write\(this\.socket, msg\);\s*\}\);\s*\}/,
+      `sendMessage(msg, callback) {
+        return new Promise((resolve, reject) => {
+            const onError = (err) => {
+                this.socket.removeListener('data', reader.onData);
+                this.socket.removeListener('error', onError);
+                reject(err);
+            };
+            const reader = this.readerFactory.create(async (resp, err) => {
+                if (err) {
+                    this.socket.removeListener('data', reader.onData);
+                    this.socket.removeListener('error', onError);
+                    reject(err);
+                    return;
+                }
+                if (callback) {
+                    callback(resp, (value) => {
+                        this.socket.removeListener('data', reader.onData);
+                        this.socket.removeListener('error', onError);
+                        resolve(value);
+                    }, (cbErr) => {
+                        this.socket.removeListener('data', reader.onData);
+                        this.socket.removeListener('error', onError);
+                        reject(cbErr);
+                    });
+                }
+                else {
+                    this.socket.removeListener('data', reader.onData);
+                    this.socket.removeListener('error', onError);
+                    resolve(resp);
+                }
+            });
+            this.socket.on('error', onError);
+            this.socket.on('data', reader.onData);
+            this.writer.write(this.socket, msg);
+        });
+    }`
+    );
+    if (updated !== content) {
+      fs.writeFileSync(protocolJsPath, updated, 'utf8');
+      console.log('Successfully patched native-run protocol.js');
+    }
+  }
+}
