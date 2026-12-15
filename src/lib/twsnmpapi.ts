@@ -1,6 +1,17 @@
 export type ServerType = 'auto' | 'fc' | 'neo';
 
 /**
+ * Formats the display text for a map line by combining dynamic PollingInfo and static Info memo.
+ */
+export function formatLineDisplayInfo(l: any): string {
+  if (!l) return '';
+  const pInfo = l.polling_info || l.PollingInfo || '';
+  const memo = l.info || l.Info || '';
+  if (pInfo && memo) return `${pInfo} (${memo})`;
+  return pInfo || memo;
+}
+
+/**
  * TwsnmpAPI class provides methods to interact with the TWSNMP REST API.
  * It handles authentication via JWT tokens (both TWSNMP FC and TWSNMP NEO)
  * and provides helper methods for GET, POST, and DELETE requests,
@@ -10,16 +21,32 @@ export class TwsnmpAPI {
   url: string;
   token: string;
   serverType: ServerType;
+  timeoutMs: number;
 
   /**
    * Creates an instance of TwsnmpAPI.
    * @param url - The base URL of the TWSNMP API.
    * @param serverType - 'auto', 'fc', or 'neo' (defaults to 'auto').
+   * @param timeoutMs - Request timeout in milliseconds (defaults to 10000).
    */
-  constructor(url: string, serverType: ServerType = 'auto') {
+  constructor(url: string, serverType: ServerType = 'auto', timeoutMs: number = 10000) {
     this.url = url;
     this.token = '';
     this.serverType = serverType;
+    this.timeoutMs = timeoutMs;
+  }
+
+  private async fetchWithTimeout(input: string, init: RequestInit): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      return await fetch(input, {
+        ...init,
+        signal: init.signal ?? controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**
@@ -46,6 +73,9 @@ export class TwsnmpAPI {
       this.serverType = 'fc';
       return true;
     }
+    if (fcRes.status === 0) {
+      return false;
+    }
     if (await this.loginNeo(user, password)) {
       this.serverType = 'neo';
       return true;
@@ -55,7 +85,7 @@ export class TwsnmpAPI {
 
   private async loginNeo(user: string, password: string): Promise<boolean> {
     try {
-      const res = await fetch(this.url + '/api/login', {
+      const res = await this.fetchWithTimeout(this.url + '/api/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -85,7 +115,7 @@ export class TwsnmpAPI {
 
   private async loginFcStatus(user: string, password: string): Promise<{ ok: boolean; status: number }> {
     try {
-      const res = await fetch(this.url + '/login', {
+      const res = await this.fetchWithTimeout(this.url + '/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -161,15 +191,16 @@ export class TwsnmpAPI {
         this.get('/api/icons').catch(() => []),
       ]);
 
-      const mapConf = mapConfRes || {};
-      const backImage = backImageRes || {};
-      if (backImage && (backImage.Path || backImage.Width)) {
+      const mapConf = mapConfRes && typeof mapConfRes === 'object' ? mapConfRes : {};
+      const backImage = backImageRes && typeof backImageRes === 'object' ? backImageRes : {};
+      if (backImage && (backImage.Path || backImage.path || backImage.Width || backImage.width)) {
         mapConf.BackImage = backImage;
       }
 
       const Nodes: Record<string, any> = {};
       if (Array.isArray(nodesList)) {
         nodesList.forEach((n: any) => {
+          if (!n) return;
           const id = n.ID || n.id;
           if (id) Nodes[id] = n;
         });
@@ -180,6 +211,7 @@ export class TwsnmpAPI {
       const Networks: Record<string, any> = {};
       if (Array.isArray(netList)) {
         netList.forEach((n: any) => {
+          if (!n) return;
           const id = n.ID || n.id;
           if (id) Networks[id] = n;
         });
@@ -190,6 +222,7 @@ export class TwsnmpAPI {
       const Items: Record<string, any> = {};
       if (Array.isArray(itemList)) {
         itemList.forEach((i: any) => {
+          if (!i) return;
           const id = i.ID || i.id;
           if (id) Items[id] = i;
         });
@@ -200,6 +233,7 @@ export class TwsnmpAPI {
       const Pollings: Record<string, any[]> = {};
       if (Array.isArray(pollingsList)) {
         pollingsList.forEach((p: any) => {
+          if (!p) return;
           const nid = p.NodeID || p.node_id || p.nodeId || "";
           if (!Pollings[nid]) {
             Pollings[nid] = [];
@@ -210,9 +244,15 @@ export class TwsnmpAPI {
         Object.assign(Pollings, pollingsList);
       }
 
+      const Lines = Array.isArray(linesList)
+        ? linesList
+        : linesList && typeof linesList === 'object'
+          ? Object.values(linesList)
+          : [];
+
       return {
         Nodes,
-        Lines: Array.isArray(linesList) ? linesList : Object.values(linesList || {}),
+        Lines,
         Networks,
         Items,
         Pollings,
@@ -232,6 +272,9 @@ export class TwsnmpAPI {
   getBackImageUrl(path?: string): string {
     if (this.serverType === 'neo') {
       if (path) {
+        if (path === '/backimage') {
+          return '/api/map/backimage/raw';
+        }
         if (path.startsWith('http') || path.startsWith('/') || path.startsWith('data:')) {
           return path;
         }
@@ -322,7 +365,7 @@ export class TwsnmpAPI {
    */
   async get(api: string, type: string = "json"): Promise<any> {
     try {
-      const res = await fetch(this.url + api, {
+      const res = await this.fetchWithTimeout(this.url + api, {
         method: 'GET',
         headers: {
           'Authorization': 'Bearer ' + this.token,
@@ -354,7 +397,7 @@ export class TwsnmpAPI {
    */
   async post(api: string, data: any): Promise<any> {
     try {
-      const res = await fetch(this.url + api, {
+      const res = await this.fetchWithTimeout(this.url + api, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -379,7 +422,7 @@ export class TwsnmpAPI {
    */
   async delete(api: string): Promise<boolean> {
     try {
-      const res = await fetch(this.url + api, {
+      const res = await this.fetchWithTimeout(this.url + api, {
         method: 'DELETE',
         headers: {
           'Authorization': 'Bearer ' + this.token,

@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-15
+
+### Added
+- **Modernized DrawItem Visualizations**: Redesigned map DrawItem widgets (ring gauge, gradient line chart, bar, and KPI) with light/dark theme support while preserving classic gauge rendering.
+- **OpenFreeMap Style Presets**: Added OpenFreeMap Dark and OpenFreeMap Positron map style presets in place of CARTO raster presets.
+- **Expanded Test Coverage**: Added unit tests for `DataStore` and map rendering (`datastore.test.ts`, `map.test.ts`) as well as Playwright E2E tests (`map_neo.spec.ts`) for TWSNMP NEO parallel lines, DrawItems, custom icons, and `MapSize` handling.
+
+### Changed
+- **TWSNMP NEO Map Rendering**: Improved compatibility for TWSNMP NEO maps, including parallel line display, DrawItem rendering, custom icon registration, `/api/map/backimage/raw` background image URL resolution, and dynamic `MapSize` with WebKit canvas area clamping.
+- **Warning Status Color**: Updated warning status color to `#f59e0b` across charts and site status indicators for better visibility.
+- **iOS Lifecycle**: Adopted the `UIScene` lifecycle (`SceneDelegate.swift` and `Info.plist`) to fix iOS launch crashes, and bumped build number to 8.
+
+### Fixed
+- **API Resilience & Timeout Handling**: Added `fetchWithTimeout` and null/object guards for API responses in `TwsnmpAPI`.
+- **Site Polling Reliability**: Added per-site concurrency guards (`checkingSet`), `checkIndex` bounds checks, and `visibilitychange` foreground refresh in `DataStore`.
+- **Component Cleanup**: Fixed subscription and timer cleanup on unmount in `List.svelte` and `Map.svelte`.
+- **Security Dependency Overrides**: Updated `package.json` overrides for `cross-spawn`, `tar`, `minimatch`, and `glob`.
+
+---
+
 ## [2.1.0] - 2026-11-08
 
 ### Added

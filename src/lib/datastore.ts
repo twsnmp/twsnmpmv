@@ -38,6 +38,7 @@ export class DataStore {
   list :TwsnmpEnt[]
   stateMap: Map<string,string>
   apiMap: Map<string,any>
+  checkingSet: Set<string>
   timer: any
   checkIndex: number
   locConf: LocConfEnt
@@ -50,10 +51,18 @@ export class DataStore {
       center: "139.75,35.68",
       iconSize: 24,
     }
-    this.load();
     this.stateMap = new Map();
     this.checkIndex = 0;
     this.apiMap = new Map();
+    this.checkingSet = new Set();
+    this.load();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && this.list.length > 0) {
+          this.checkSite();
+        }
+      });
+    }
   }
 
   /**
@@ -101,8 +110,13 @@ export class DataStore {
     await Preferences.configure({group:"twsnmpmv"});
     await Preferences.set({key:t.id,value:v});
     refreshCount.update(n=>n+1);
-    if(this.list.length == 1) {
+    if(this.list.length == 1 && !this.timer) {
       this.checkSite();
+    } else {
+      const idx = this.list.findIndex((e) => e.id === t.id);
+      if (idx >= 0) {
+        this.checkOneSite(idx);
+      }
     }
   }
 
@@ -146,6 +160,9 @@ export class DataStore {
     await Preferences.remove({key:id});
     this.apiMap.delete(id);
     this.stateMap.delete(id);
+    if (this.checkIndex >= this.list.length) {
+      this.checkIndex = 0;
+    }
     refreshCount.update(n=>n+1);
   }
 
@@ -177,49 +194,60 @@ export class DataStore {
    * @param i - The index of the site in the list to check.
    */
   async checkOneSite(i:number) {
+    if (i < 0 || i >= this.list.length) {
+      return;
+    }
     const t = this.list[i];
-    let state = "unknown";
-    let nodes: any;
-    for(let i = 0;i < 2;i++) {
-      let api :any;
-      if ( this.apiMap.has(t.id)) {
-        api = this.apiMap.get(t.id);
-      } else {
-        api = new TwsnmpAPI(t.url, t.serverType);
-        if(!await api.login(t.user,t.password) ) {
-          this.stateMap.set(t.id,"unknown");
-          refreshCount.update(n=>n+1);
-          return;
-        }
-        this.apiMap.set(t.id,api);
-      }
-      nodes = await api.get("/api/nodes");
-      if(nodes != undefined) {
-        break
-      }
-      this.apiMap.delete(t.id);
+    if (!t || this.checkingSet.has(t.id)) {
+      return;
     }
-    if(nodes && nodes.length >0 ) {
-      for(const n of nodes) {
-        if(n.State == "high") {
-          state  = "high";
-          break;
-        } 
-        if (state == "low" || n.State == "low") {
-          state = "low";
-          continue;
+    this.checkingSet.add(t.id);
+    try {
+      let state = "unknown";
+      let nodes: any;
+      for(let attempt = 0; attempt < 2; attempt++) {
+        let api :any;
+        if ( this.apiMap.has(t.id)) {
+          api = this.apiMap.get(t.id);
+        } else {
+          api = new TwsnmpAPI(t.url, t.serverType);
+          if(!await api.login(t.user,t.password) ) {
+            this.stateMap.set(t.id,"unknown");
+            refreshCount.update(n=>n+1);
+            return;
+          }
+          this.apiMap.set(t.id,api);
         }
-        if (state == "warn" || n.State == "warn") {
-          state = "warn";
-          continue;
+        nodes = await api.get("/api/nodes");
+        if(nodes != undefined) {
+          break
         }
-        if(n.State == "normal" || n.State == "repair") {
-          state = "normal";
+        this.apiMap.delete(t.id);
+      }
+      if(nodes && nodes.length >0 ) {
+        for(const n of nodes) {
+          if(n.State == "high") {
+            state  = "high";
+            break;
+          } 
+          if (state == "low" || n.State == "low") {
+            state = "low";
+            continue;
+          }
+          if (state == "warn" || n.State == "warn") {
+            state = "warn";
+            continue;
+          }
+          if(n.State == "normal" || n.State == "repair") {
+            state = "normal";
+          }
         }
       }
+      this.stateMap.set(t.id,state);
+      refreshCount.update(n=>n+1);
+    } finally {
+      this.checkingSet.delete(t.id);
     }
-    this.stateMap.set(t.id,state);
-    refreshCount.update(n=>n+1);
   }
 
   /**
@@ -227,10 +255,13 @@ export class DataStore {
    * Runs in a background loop using setTimeout.
    */
   checkSite() {
+    this.stopSiteCheck();
     let t = 1;
     if (this.list.length == 0) {
-      this.timer = undefined;
       return;
+    }
+    if (this.checkIndex >= this.list.length) {
+      this.checkIndex = 0;
     }
     this.checkOneSite(this.checkIndex);
     this.checkIndex++;
@@ -273,7 +304,7 @@ export const getStateColor = (s:string):string => {
     case "normal":
       return "#33a02c";
     case "warn":
-      return "#dfdf22";
+      return "#f59e0b";
     case "low":
       return "#fb9a99";
     case "high":

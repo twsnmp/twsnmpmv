@@ -94,5 +94,24 @@ describe("Settings.svelte", () => {
 
     const textarea = getByPlaceholderText("https://... または { ... }") as HTMLTextAreaElement;
     expect(textarea.value).toContain("cyberjapandata.gsi.go.jp");
+
+    // Select option 2 (OpenFreeMap Dark)
+    await fireEvent.change(selects[0], { target: { value: "2" } });
+    expect(textarea.value).toBe("https://tiles.openfreemap.org/styles/dark");
+
+    // Select option 7 (OpenFreeMap Positron)
+    await fireEvent.change(selects[0], { target: { value: "7" } });
+    expect(textarea.value).toBe("https://tiles.openfreemap.org/styles/positron");
+  });
+
+  it("does not include legacy CARTO presets", () => {
+    const { container } = render(Settings, {
+      props: {
+        show: true,
+      },
+    });
+    expect(container.textContent).not.toContain("CARTO");
+    expect(container.textContent).toContain("OpenFreeMap Dark");
+    expect(container.textContent).toContain("OpenFreeMap Positron");
   });
 });

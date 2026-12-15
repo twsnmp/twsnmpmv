@@ -67,7 +67,7 @@ const makeLogChart = (div:string) => {
       {
         name: "注意",
         type: 'bar',
-        color: '#dfdf22',
+        color: '#f59e0b',
         stack: 'count',
         large: true,
         data: [],
@@ -207,7 +207,7 @@ const makeStateChart = (div:string) => {
       {
         name: "注意",
         type: 'bar',
-        color: '#dfdf22',
+        color: '#f59e0b',
         stack: 'count',
         data: [],
       },
@@ -344,7 +344,7 @@ const makeAIChart = (div:string) => {
       {
         name: "注意",
         type: 'bar',
-        color: '#dfdf22',
+        color: '#f59e0b',
         stack: 'count',
         data: [],
       },

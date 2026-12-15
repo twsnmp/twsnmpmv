@@ -49,35 +49,8 @@
       ),
     },
     {
-      name: "CARTO Dark Matter (ダーク推奨)",
-      style: JSON.stringify(
-        {
-          version: 8,
-          sources: {
-            "carto-dark": {
-              type: "raster",
-              tiles: [
-                "https://a.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png",
-                "https://b.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png",
-                "https://c.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png",
-              ],
-              tileSize: 256,
-              attribution: "© OpenStreetMap contributors, © CARTO",
-            },
-          },
-          layers: [
-            {
-              id: "carto-dark",
-              type: "raster",
-              source: "carto-dark",
-              minzoom: 0,
-              maxzoom: 19,
-            },
-          ],
-        },
-        null,
-        2
-      ),
+      name: "OpenFreeMap Dark (ダーク推奨)",
+      style: "https://tiles.openfreemap.org/styles/dark",
     },
     {
       name: "OSM Bright (OpenStreetMap Japan)",
@@ -172,35 +145,8 @@
       ),
     },
     {
-      name: "CARTO Positron (ライト)",
-      style: JSON.stringify(
-        {
-          version: 8,
-          sources: {
-            "carto-light": {
-              type: "raster",
-              tiles: [
-                "https://a.basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png",
-                "https://b.basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png",
-                "https://c.basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png",
-              ],
-              tileSize: 256,
-              attribution: "© OpenStreetMap contributors, © CARTO",
-            },
-          },
-          layers: [
-            {
-              id: "carto-light",
-              type: "raster",
-              source: "carto-light",
-              minzoom: 0,
-              maxzoom: 19,
-            },
-          ],
-        },
-        null,
-        2
-      ),
+      name: "OpenFreeMap Positron (ライト)",
+      style: "https://tiles.openfreemap.org/styles/positron",
     },
     {
       name: "OpenStreetMap 標準",

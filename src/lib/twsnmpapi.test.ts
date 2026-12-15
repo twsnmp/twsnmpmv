@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { TwsnmpAPI } from './twsnmpapi';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { TwsnmpAPI, formatLineDisplayInfo } from './twsnmpapi';
 
 describe('TwsnmpAPI', () => {
   const mockUrl = 'http://localhost:8080';
@@ -199,6 +199,7 @@ describe('TwsnmpAPI', () => {
       const neoApi = new TwsnmpAPI(mockUrl, 'neo');
 
       expect(neoApi.getBackImageUrl('map_bg.png')).toBe('/api/map/image/map_bg.png');
+      expect(neoApi.getBackImageUrl('/backimage')).toBe('/api/map/backimage/raw');
       expect(neoApi.getBackImageUrl()).toBe('/api/map/backimage/raw');
       expect(neoApi.getNodeImageUrl('custom_server.png')).toBe('/api/map/image/custom_server.png');
       expect(neoApi.getItemImageUrl('icon.png')).toBe('/api/map/image/icon.png');
@@ -209,6 +210,31 @@ describe('TwsnmpAPI', () => {
       expect(neoApi.getReportPath('env')).toBe('/api/report/log/envMonitor');
       expect(neoApi.getReportPath('ailist')).toBe('/api/report/ai');
       expect(neoApi.getReportPath('ai')).toBe('/api/ai/result/');
+    });
+
+    it('handles null payloads safely in fetchMap for NEO', async () => {
+      const neoApi = new TwsnmpAPI(mockUrl, 'neo');
+      neoApi.token = 'test-token';
+
+      vi.spyOn(neoApi, 'get').mockResolvedValue(null);
+
+      const map = await neoApi.fetchMap();
+      expect(map).toBeDefined();
+      expect(map.Nodes).toEqual({});
+      expect(map.Lines).toEqual([]);
+      expect(map.Networks).toEqual({});
+      expect(map.Items).toEqual({});
+      expect(map.Pollings).toEqual({});
+      expect(map.Logs).toEqual([]);
+      expect(map.Icons).toEqual([]);
+    });
+
+    it('formats line display info combining PollingInfo and Info', () => {
+      expect(formatLineDisplayInfo(null)).toBe('');
+      expect(formatLineDisplayInfo({ PollingInfo: '312.5 MBPS' })).toBe('312.5 MBPS');
+      expect(formatLineDisplayInfo({ Info: 'Uplink' })).toBe('Uplink');
+      expect(formatLineDisplayInfo({ PollingInfo: '1.5 ms', Info: 'Primary' })).toBe('1.5 ms (Primary)');
+      expect(formatLineDisplayInfo({ polling_info: '10.0 MBPS', info: 'Backup' })).toBe('10.0 MBPS (Backup)');
     });
 
     it('resolves correct URLs for FC server', () => {
@@ -224,6 +250,64 @@ describe('TwsnmpAPI', () => {
       expect(fcApi.getReportPath('env')).toBe('/api/report/EnvMonitor');
       expect(fcApi.getReportPath('ailist')).toBe('/api/report/ailist');
       expect(fcApi.getReportPath('ai')).toBe('/api/report/ai/');
+    });
+  });
+
+  describe('Request Timeout', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('uses 10000ms as default timeout', () => {
+      const defaultApi = new TwsnmpAPI(mockUrl);
+      expect(defaultApi.timeoutMs).toBe(10000);
+    });
+
+    it('aborts get() request after timeout and returns undefined', async () => {
+      vi.useFakeTimers();
+      const timeoutApi = new TwsnmpAPI(mockUrl, 'neo', 10000);
+      timeoutApi.token = 'test-token';
+
+      const mockFetch = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const promise = timeoutApi.get('/api/nodes');
+      await vi.advanceTimersByTimeAsync(10000);
+      const result = await promise;
+
+      expect(result).toBeUndefined();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not retry /api/login in auto mode when /login fails with network/timeout (status 0)', async () => {
+      vi.useFakeTimers();
+      const autoApi = new TwsnmpAPI(mockUrl, 'auto', 10000);
+
+      const mockFetch = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const promise = autoApi.login('admin', 'password');
+      await vi.advanceTimersByTimeAsync(10000);
+      const ok = await promise;
+
+      expect(ok).toBe(false);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch).toHaveBeenCalledWith(
+        mockUrl + '/login',
+        expect.objectContaining({ method: 'POST' })
+      );
     });
   });
 });

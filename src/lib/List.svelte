@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createEventDispatcher } from "svelte";
+  import { createEventDispatcher, onDestroy } from "svelte";
   import { Listgroup, ListgroupItem, GradientButton, Modal } from "./ui";
   import { ds,refreshCount,getStateIcon,getStateColor, type TwsnmpEnt } from "./datastore";
   import { Icon } from "mdi-svelte-ts";
@@ -11,7 +11,7 @@
   let twsnmp :TwsnmpEnt;
   const dispatch = createEventDispatcher();
 
-  refreshCount.subscribe(r => {
+  const unsubscribe = refreshCount.subscribe(r => {
     list = [];
     for(const e of ds.list) {
       const state = ds.getState(e.id);
@@ -22,6 +22,10 @@
         color:getStateColor(state),
       });
     }
+  });
+
+  onDestroy(() => {
+    unsubscribe();
   });
 
   const edit = (id:string) => {

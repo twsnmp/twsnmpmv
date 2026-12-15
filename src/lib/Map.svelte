@@ -19,6 +19,7 @@
   export let id:string;
   let map: any;
   let timer :any = undefined;
+  let destroyed = false;
   let showLog = false;
   let showNode = false;
   let showPolling = false;
@@ -30,13 +31,14 @@
   const dispatch = createEventDispatcher();
 
   onMount(async () => {
-    const twsnmp = ds.get(id)
+    const twsnmp = ds.get(id);
     await initMAP(map, twsnmp);
-    await updateMAP();
-    setTimeout(refreshMap,500);
+    if (destroyed) return;
+    await refreshMap();
   });
 
   onDestroy(() => {
+    destroyed = true;
     if (timer) {
       clearTimeout(timer);
       timer = undefined;
@@ -49,7 +51,8 @@
       clearTimeout(timer);
       timer = undefined;
     }
-    updateMAP();
+    await updateMAP();
+    if (destroyed) return;
     timer = setTimeout(refreshMap, 1000 * 10);
   };
 
